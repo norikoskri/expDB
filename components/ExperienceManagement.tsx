@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Experience } from '@/types';
-import { getAllExperiences, createExperience, updateExperience, deleteExperience } from '@/lib/services/experienceService';
+import { getAllExperiencesAsync, createExperience, updateExperience, deleteExperience } from '@/lib/services/experienceService';
 import ExperienceForm from '@/components/ExperienceForm';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -12,14 +12,17 @@ export default function ExperienceManagement() {
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingExperience, setEditingExperience] = useState<Experience | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     loadExperiences();
   }, []);
 
-  const loadExperiences = () => {
-    const data = getAllExperiences();
+  const loadExperiences = async () => {
+    setIsLoading(true);
+    const data = await getAllExperiencesAsync();
     setExperiences(data);
+    setIsLoading(false);
   };
 
   const handleCreate = () => {
@@ -80,7 +83,11 @@ export default function ExperienceManagement() {
         </Button>
       </div>
 
-      {experiences.length === 0 ? (
+      {isLoading ? (
+        <div className="text-center py-12 text-gray-500">
+          <p>読み込み中...</p>
+        </div>
+      ) : experiences.length === 0 ? (
         <div className="text-center py-12 text-gray-500">
           <p>まだ体験談が登録されていません</p>
           <p className="text-sm mt-2">「新規登録」ボタンから体験談を追加してください</p>
