@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { openai, MODEL } from '@/lib/ai/claude';
+import { anthropic, MODEL } from '@/lib/ai/claude';
 import { CONCERN_CLARIFICATION_PROMPT } from '@/lib/ai/prompts';
 
 export async function POST(req: NextRequest) {
@@ -10,29 +10,26 @@ export async function POST(req: NextRequest) {
       return new Response('Invalid request body', { status: 400 });
     }
 
-    // OpenAI APIをストリーミングモードで呼び出し
-    const stream = await openai.chat.completions.create({
+    const stream = await anthropic.messages.stream({
       model: MODEL,
-      messages: [
-        { role: 'system', content: CONCERN_CLARIFICATION_PROMPT },
-        ...messages.map((msg: { role: 'user' | 'assistant'; content: string }) => ({
-          role: msg.role,
-          content: msg.content,
-        })),
-      ],
-      stream: true,
       max_tokens: 1024,
+      system: CONCERN_CLARIFICATION_PROMPT,
+      messages: messages.map((msg: { role: 'user' | 'assistant'; content: string }) => ({
+        role: msg.role,
+        content: msg.content,
+      })),
     });
 
-    // ストリーミングレスポンスを作成
     const encoder = new TextEncoder();
     const readableStream = new ReadableStream({
       async start(controller) {
         try {
-          for await (const chunk of stream) {
-            const text = chunk.choices[0]?.delta?.content || '';
-            if (text) {
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
+          for await (const event of stream) {
+            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+              const text = event.delta.text;
+              if (text) {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
+              }
             }
           }
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));

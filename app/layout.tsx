@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "sodan - 体験談ベースのAI相談アプリ",
-  description: "悩みを具体化し、体験談をもとにしたAI相談相手と対話できるアプリケーション",
+  title: "キャリア壁打ち - ikumadoキャリア図鑑",
+  description: "キャリアと育児の両立に悩むあなたへ。40人のリアルなキャリアストーリーをもとに、AI壁打ち相手と対話できるアプリ",
 };
 
 export default function RootLayout({
@@ -18,17 +17,10 @@ export default function RootLayout({
         <nav className="bg-white shadow-sm border-b">
           <div className="container mx-auto px-4 py-4">
             <div className="flex items-center justify-between">
-              <Link href="/" className="text-2xl font-bold text-primary-600">
-                sodan
-              </Link>
-              <div className="flex gap-6">
-                <Link href="/" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  相談する
-                </Link>
-                <Link href="/manage" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  体験談管理
-                </Link>
-              </div>
+              <a href="/" className="text-2xl font-bold text-primary-600">
+                キャリア壁打ち
+              </a>
+              <p className="text-sm text-gray-500">ikumadoキャリア図鑑</p>
             </div>
           </div>
         </nav>

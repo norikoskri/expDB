@@ -2,45 +2,40 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { ChatMessage, Experience, ClarifiedConcern } from '@/types';
+import { Message, Story, ClarifiedConcern } from '@/types';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/Textarea';
 
-type ConsultantChatProps = {
-  experience: Experience;
+type CoachChatProps = {
+  story: Story;
   clarifiedConcern: ClarifiedConcern;
   onBack: () => void;
 };
 
-export default function ConsultantChat({ experience, clarifiedConcern, onBack }: ConsultantChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export default function CoachChat({ story, clarifiedConcern, onBack }: CoachChatProps) {
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // 初回メッセージ
-    const initialMessage: ChatMessage = {
+    const initialMessage: Message = {
       id: uuidv4(),
       role: 'assistant',
-      content: `こんにちは。私は「${experience.title}」という体験をした者です。あなたの悩みについて、私の経験からお話しできることがあるかもしれません。どんなことでも気軽に相談してくださいね。`,
+      content: `こんにちは、${story.profile.name}です。${story.profile.subtitle || ''}。\n\nあなたの悩みについて、私の経験をお話ししながら一緒に考えてみませんか？どんなことでも気軽に話してくださいね。`,
       timestamp: Date.now(),
     };
     setMessages([initialMessage]);
-  }, [experience]);
+  }, [story]);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
-
-  const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  }, [messages]);
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
 
-    const userMessage: ChatMessage = {
+    const userMessage: Message = {
       id: uuidv4(),
       role: 'user',
       content: input.trim(),
@@ -52,8 +47,7 @@ export default function ConsultantChat({ experience, clarifiedConcern, onBack }:
     setIsLoading(true);
 
     try {
-      // API呼び出し
-      const response = await fetch('/api/consult', {
+      const response = await fetch('/api/coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -61,18 +55,15 @@ export default function ConsultantChat({ experience, clarifiedConcern, onBack }:
             role: m.role,
             content: m.content,
           })),
-          experience,
+          story,
         }),
       });
 
-      if (!response.ok) {
-        throw new Error('API request failed');
-      }
+      if (!response.ok) throw new Error('API request failed');
 
-      // ストリーミングレスポンスを処理
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
-      let assistantMessage: ChatMessage = {
+      const assistantMessage: Message = {
         id: uuidv4(),
         role: 'assistant',
         content: '',
@@ -93,7 +84,6 @@ export default function ConsultantChat({ experience, clarifiedConcern, onBack }:
             if (line.startsWith('data: ')) {
               const data = line.slice(6);
               if (data === '[DONE]') continue;
-
               try {
                 const parsed = JSON.parse(data);
                 if (parsed.text) {
@@ -104,8 +94,8 @@ export default function ConsultantChat({ experience, clarifiedConcern, onBack }:
                     return newMessages;
                   });
                 }
-              } catch (e) {
-                // JSON parse error - skip
+              } catch {
+                // skip
               }
             }
           }
@@ -113,7 +103,7 @@ export default function ConsultantChat({ experience, clarifiedConcern, onBack }:
       }
     } catch (error) {
       console.error('Error:', error);
-      const errorMessage: ChatMessage = {
+      const errorMessage: Message = {
         id: uuidv4(),
         role: 'assistant',
         content: 'エラーが発生しました。もう一度お試しください。',
@@ -126,11 +116,7 @@ export default function ConsultantChat({ experience, clarifiedConcern, onBack }:
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    // 日本語入力中（変換中）はEnterキーを無視
-    if (e.nativeEvent.isComposing) {
-      return;
-    }
-
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -180,18 +166,10 @@ export default function ConsultantChat({ experience, clarifiedConcern, onBack }:
             className="flex-1"
           />
           <div className="flex flex-col gap-2">
-            <Button
-              onClick={handleSend}
-              disabled={!input.trim() || isLoading}
-              variant="primary"
-            >
+            <Button onClick={handleSend} disabled={!input.trim() || isLoading} variant="primary">
               送信
             </Button>
-            <Button
-              onClick={onBack}
-              variant="secondary"
-              size="sm"
-            >
+            <Button onClick={onBack} variant="secondary" size="sm">
               戻る
             </Button>
           </div>

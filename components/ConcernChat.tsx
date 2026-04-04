@@ -2,8 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Message, ClarifiedConcern } from '@/types';
-import { saveConcernSession } from '@/lib/storage/localStorage';
+import { Message, ClarifiedConcern, Chapter } from '@/types';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/Textarea';
 
@@ -15,18 +14,13 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionId] = useState(uuidv4());
   const [originalInput, setOriginalInput] = useState('');
   const [questionCount, setQuestionCount] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
-
-  const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  }, [messages]);
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
@@ -38,7 +32,6 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
       timestamp: Date.now(),
     };
 
-    // 最初のメッセージを記録
     if (messages.length === 0) {
       setOriginalInput(input.trim());
     }
@@ -48,7 +41,6 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
     setIsLoading(true);
 
     try {
-      // API呼び出し
       const response = await fetch('/api/clarify-concern', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -60,14 +52,11 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
         }),
       });
 
-      if (!response.ok) {
-        throw new Error('API request failed');
-      }
+      if (!response.ok) throw new Error('API request failed');
 
-      // ストリーミングレスポンスを処理
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
-      let assistantMessage: Message = {
+      const assistantMessage: Message = {
         id: uuidv4(),
         role: 'assistant',
         content: '',
@@ -88,7 +77,6 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
             if (line.startsWith('data: ')) {
               const data = line.slice(6);
               if (data === '[DONE]') continue;
-
               try {
                 const parsed = JSON.parse(data);
                 if (parsed.text) {
@@ -99,18 +87,15 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
                     return newMessages;
                   });
                 }
-              } catch (e) {
-                // JSON parse error - skip
+              } catch {
+                // skip parse errors
               }
             }
           }
         }
       }
 
-      // 質問カウントをインクリメント
       setQuestionCount(prev => prev + 1);
-
-      // 具体化完了の判定
       checkClarificationComplete(assistantMessage.content);
     } catch (error) {
       console.error('Error:', error);
@@ -127,11 +112,10 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
   };
 
   const checkClarificationComplete = (content: string) => {
-    // 「【具体化された悩み】」が含まれているかチェック
     if (content.includes('【具体化された悩み】')) {
-      // 具体化された悩みとキーワードを抽出
       const clarifiedMatch = content.match(/【具体化された悩み】\s*([\s\S]*?)(?=【キーワード】|$)/);
-      const keywordsMatch = content.match(/【キーワード】\s*([\s\S]*?)$/);
+      const keywordsMatch = content.match(/【キーワード】\s*([\s\S]*?)(?=【キャリアタイプ】|$)/);
+      const careerTypeMatch = content.match(/【キャリアタイプ】\s*([\s\S]*?)$/);
 
       const clarifiedText = clarifiedMatch ? clarifiedMatch[1].trim() : '';
       const keywordsText = keywordsMatch ? keywordsMatch[1].trim() : '';
@@ -140,79 +124,72 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
         .map(line => line.replace(/^[-*]\s*/, '').trim())
         .filter(k => k.length > 0);
 
+      let careerType: Chapter | undefined;
+      if (careerTypeMatch) {
+        const typeText = careerTypeMatch[1].trim();
+        const validTypes: Chapter[] = [
+          '社内キャリア', '転職', '起業・副業・フリーランス',
+          'パートナー転勤', '男性のキャリア', '多様な職業と子育て'
+        ];
+        careerType = validTypes.find(t => typeText.includes(t));
+      }
+
       if (clarifiedText) {
-        const clarifiedConcern: ClarifiedConcern = {
-          id: sessionId,
+        onConcernClarified({
           originalInput: originalInput || messages[0]?.content || '',
           clarifiedText,
           keywords,
+          careerType,
           conversationHistory: messages,
-          createdAt: Date.now(),
-        };
-
-        saveConcernSession(clarifiedConcern);
-        onConcernClarified(clarifiedConcern);
+        });
       }
     }
   };
 
   const handleManualComplete = () => {
-    // 手動で具体化を完了する
     if (messages.length === 0) return;
 
-    // ユーザーの発言を集めて悩みをまとめる
     const userMessages = messages.filter(m => m.role === 'user').map(m => m.content).join('\n\n');
 
-    const clarifiedConcern: ClarifiedConcern = {
-      id: sessionId,
+    onConcernClarified({
       originalInput: originalInput || messages[0]?.content || '',
       clarifiedText: userMessages,
       keywords: extractKeywords(userMessages),
       conversationHistory: messages,
-      createdAt: Date.now(),
-    };
-
-    saveConcernSession(clarifiedConcern);
-    onConcernClarified(clarifiedConcern);
+    });
   };
 
   const extractKeywords = (text: string): string[] => {
-    // 日本語対応のキーワード抽出
     const categoryKeywords = [
-      '転職', 'キャリアチェンジ', 'キャリア', 'エンジニア', 'プログラミング', '開発', 'IT',
-      '英語学習', '英語', 'TOEIC', '語学', '勉強',
-      '上司', '人間関係', '職場', 'コミュニケーション',
-      '副業', '起業', 'フリーランス',
-      'メンタルヘルス', 'メンタル', 'ストレス', '休職', 'セルフケア',
-      '未経験', '初心者', 'スキルアップ', 'スキル', '習慣化', '習慣', '成長',
-      '学習', '継続', 'チャレンジ',
+      '転職', 'キャリアチェンジ', 'キャリア', '復職', '育休', '時短',
+      'マミートラック', '管理職', 'リーダー', '昇進',
+      '副業', '起業', 'フリーランス', 'パラレル',
+      '転勤', '引っ越し', '単身赴任',
+      '保育園', '小1の壁', '学童',
+      'スキルアップ', '資格', '学び直し',
+      'メンタル', 'ストレス', 'モチベーション',
+      'パートナー', '夫', '分担', '家事', '育児',
     ];
 
     const keywords: string[] = [];
     const lowerText = text.toLowerCase();
 
-    // テキスト内に含まれるカテゴリキーワードを抽出
     categoryKeywords.forEach(keyword => {
       if (lowerText.includes(keyword.toLowerCase())) {
         keywords.push(keyword);
       }
     });
 
-    // 最低限のキーワードがない場合、テキストから単語を抽出
     if (keywords.length === 0) {
       const words = text.split(/[、。\s]+/).filter(w => w.length > 2 && w.length < 10);
       keywords.push(...words.slice(0, 5));
     }
 
-    return [...new Set(keywords)].slice(0, 8); // 重複を除去して最大8個
+    return [...new Set(keywords)].slice(0, 8);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    // 日本語入力中（変換中）はEnterキーを無視
-    if (e.nativeEvent.isComposing) {
-      return;
-    }
-
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -224,7 +201,7 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
           <div className="text-center text-gray-500 py-8">
-            <p className="text-lg mb-2">悩みを聞かせてください</p>
+            <p className="text-lg mb-2">キャリアの悩みを聞かせてください</p>
             <p className="text-sm">AIが対話を通じて、悩みを具体化するお手伝いをします</p>
             <p className="text-xs mt-4 text-gray-400">通常3回程度の質問で具体化します</p>
           </div>
@@ -263,14 +240,9 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
 
         <div ref={messagesEndRef} />
 
-        {/* この内容で進むボタン */}
         {messages.length > 0 && questionCount >= 1 && !isLoading && (
           <div className="flex justify-center pt-4">
-            <Button
-              onClick={handleManualComplete}
-              variant="secondary"
-              className="px-6"
-            >
+            <Button onClick={handleManualComplete} variant="secondary" className="px-6">
               この内容で進む
             </Button>
           </div>
@@ -288,11 +260,7 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
             disabled={isLoading}
             className="flex-1"
           />
-          <Button
-            onClick={handleSend}
-            disabled={!input.trim() || isLoading}
-            variant="primary"
-          >
+          <Button onClick={handleSend} disabled={!input.trim() || isLoading} variant="primary">
             送信
           </Button>
         </div>
