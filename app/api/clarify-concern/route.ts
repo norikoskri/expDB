@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { anthropic, MODEL } from '@/lib/ai/claude';
+import { genAI, MODEL } from '@/lib/ai/gemini';
 import { CONCERN_CLARIFICATION_PROMPT } from '@/lib/ai/prompts';
 
 export async function POST(req: NextRequest) {
@@ -10,26 +10,26 @@ export async function POST(req: NextRequest) {
       return new Response('Invalid request body', { status: 400 });
     }
 
-    const stream = await anthropic.messages.stream({
+    const model = genAI.getGenerativeModel({
       model: MODEL,
-      max_tokens: 1024,
-      system: CONCERN_CLARIFICATION_PROMPT,
-      messages: messages.map((msg: { role: 'user' | 'assistant'; content: string }) => ({
-        role: msg.role,
-        content: msg.content,
-      })),
+      systemInstruction: CONCERN_CLARIFICATION_PROMPT,
     });
+
+    const contents = messages.map((msg: { role: 'user' | 'assistant'; content: string }) => ({
+      role: msg.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: msg.content }],
+    }));
+
+    const result = await model.generateContentStream({ contents });
 
     const encoder = new TextEncoder();
     const readableStream = new ReadableStream({
       async start(controller) {
         try {
-          for await (const event of stream) {
-            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-              const text = event.delta.text;
-              if (text) {
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
-              }
+          for await (const chunk of result.stream) {
+            const text = chunk.text();
+            if (text) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
             }
           }
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));

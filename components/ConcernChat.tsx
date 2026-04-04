@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Message, ClarifiedConcern, Chapter } from '@/types';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/Textarea';
+import Spinner from '@/components/ui/Spinner';
 
 type ConcernChatProps = {
   onConcernClarified: (clarifiedConcern: ClarifiedConcern) => void;
@@ -102,7 +103,7 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
       const errorMessage: Message = {
         id: uuidv4(),
         role: 'assistant',
-        content: 'エラーが発生しました。もう一度お試しください。',
+        content: '通信エラーが発生しました。ネットワーク接続を確認して、もう一度お試しください。',
         timestamp: Date.now(),
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -232,8 +233,9 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
 
         {isLoading && (
           <div className="flex justify-start">
-            <div className="bg-white border border-gray-200 rounded-lg px-4 py-2">
-              <p className="text-gray-500">入力中...</p>
+            <div className="bg-white border border-gray-200 rounded-lg px-4 py-3 flex items-center gap-2">
+              <Spinner size="sm" />
+              <p className="text-gray-500 text-sm">考え中...</p>
             </div>
           </div>
         )}
@@ -249,18 +251,18 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
         )}
       </div>
 
-      <div className="border-t p-4 bg-white">
+      <div className="border-t p-3 sm:p-4 bg-white">
         <div className="flex gap-2">
           <Textarea
             value={input}
             onChange={setInput}
             onKeyDown={handleKeyDown}
             placeholder="メッセージを入力（Shift+Enterで改行）"
-            rows={3}
+            rows={2}
             disabled={isLoading}
             className="flex-1"
           />
-          <Button onClick={handleSend} disabled={!input.trim() || isLoading} variant="primary">
+          <Button onClick={handleSend} disabled={!input.trim() || isLoading} variant="primary" className="self-end">
             送信
           </Button>
         </div>

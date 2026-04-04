@@ -15,12 +15,13 @@ export default function RootLayout({
     <html lang="ja">
       <body className="antialiased min-h-screen bg-gray-50">
         <nav className="bg-white shadow-sm border-b">
-          <div className="container mx-auto px-4 py-4">
+          <div className="container mx-auto px-3 sm:px-4 py-3 sm:py-4">
             <div className="flex items-center justify-between">
-              <a href="/" className="text-2xl font-bold text-primary-600">
-                キャリア壁打ち
+              <a href="/" className="flex items-center gap-2">
+                <span className="text-xl sm:text-2xl font-bold text-primary-600">キャリア壁打ち</span>
+                <span className="text-xs text-gray-400 hidden sm:inline border-l pl-2">by ikumado</span>
               </a>
-              <p className="text-sm text-gray-500">ikumadoキャリア図鑑</p>
+              <p className="text-xs sm:text-sm text-gray-500">ワーママキャリア図鑑</p>
             </div>
           </div>
         </nav>
