@@ -69,7 +69,7 @@ export default function Home() {
               size="lg"
               className="px-8 sm:px-12 text-base sm:text-lg shadow-md"
             >
-              悩みを話してみる
+              モヤモヤを言葉にして、似た経験を探す
             </Button>
           </div>
         </section>
@@ -170,7 +170,7 @@ export default function Home() {
               size="lg"
               className="px-8 sm:px-12 text-base sm:text-lg shadow-md"
             >
-              はじめる
+              モヤモヤを言葉にして、似た経験を探す
             </Button>
           </div>
         </section>
@@ -186,9 +186,9 @@ export default function Home() {
       {phase === 'concern' && (
         <div className="max-w-3xl mx-auto">
           <div className="mb-4 sm:mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold mb-2">キャリアの悩みを話してみませんか？</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold mb-2">モヤモヤを言葉にしてみましょう</h1>
             <p className="text-gray-600 text-sm sm:text-base">
-              AIが対話を通じて、あなたの悩みを具体化するお手伝いをします
+              AIとの対話で気持ちを整理して、似た経験をもつ人のストーリーを探します
             </p>
           </div>
           <div className="bg-white rounded-lg shadow-sm border h-[calc(100dvh-240px)] min-h-[400px] max-h-[700px]">

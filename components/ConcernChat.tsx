@@ -202,9 +202,9 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
           <div className="text-center text-gray-500 py-8">
-            <p className="text-lg mb-2">キャリアの悩みを聞かせてください</p>
-            <p className="text-sm">AIが対話を通じて、悩みを具体化するお手伝いをします</p>
-            <p className="text-xs mt-4 text-gray-400">通常3回程度の質問で具体化します</p>
+            <p className="text-lg mb-2">今のモヤモヤを聞かせてください</p>
+            <p className="text-sm">対話を通じて気持ちを整理し、似た経験のストーリーを探します</p>
+            <p className="text-xs mt-4 text-gray-400">3回程度の対話で整理します</p>
           </div>
         )}
 
@@ -245,7 +245,7 @@ export default function ConcernChat({ onConcernClarified }: ConcernChatProps) {
         {messages.length > 0 && questionCount >= 1 && !isLoading && (
           <div className="flex justify-center pt-4">
             <Button onClick={handleManualComplete} variant="secondary" className="px-6">
-              この内容で進む
+              この悩みでストーリーを探す
             </Button>
           </div>
         )}
